@@ -1,6 +1,9 @@
 ﻿local opt = vim.opt
+local utils = require("utils.utils")
 
-if vim.fn.has("clipboard") == 1 or vim.fn.has("win32") == 1 then
+utils.setup_windows_clipboard()
+
+if vim.fn.has("win32") == 1 or vim.fn.has("clipboard") == 1 then
 	opt.clipboard:append("unnamedplus")
 end
 
@@ -15,7 +18,7 @@ opt.hlsearch = false
 opt.ignorecase = true
 opt.incsearch = true
 opt.list = false
-opt.mouse = ""
+opt.mouse = vim.g.vscode and "" or "a"
 opt.number = true
 opt.path:append({ "**" }) -- find files in subfolders
 opt.pumblend = 10
@@ -52,5 +55,4 @@ if vim.fn.has("win32") == 1 and not vim.env.CC and vim.fn.executable("clang") ==
   vim.env.CC = vim.fn.exepath("clang")
 end
 
-require("utils.utils").setup_windows_shell()
-require("utils.utils").setup_windows_clipboard()
+utils.setup_windows_shell()

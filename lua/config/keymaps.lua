@@ -38,25 +38,32 @@ map("n", "[p", function() paste_lines(false) end, { desc = "Paste Lines Above" }
 -- Visual mode paste: keep register content after paste
 map("x", "p", '"_dP')
 
--- Deletes never touch the clipboard/registers (matches vsvimrc)
+if not vim.g.vscode then
+  map("x", "<LeftRelease>", '<LeftRelease>"+y', { desc = "Copy Mouse Selection" })
+  map("n", "<RightMouse>", '<LeftMouse>"+p', { desc = "Paste Clipboard at Mouse" })
+  map("x", "<RightMouse>", '"_d"+P', { desc = "Replace Selection with Clipboard" })
+  map("i", "<RightMouse>", "<C-r><C-p>+", { desc = "Paste Clipboard" })
+end
+
+-- Deletes never touch the clipboard/registers
 map("n", "x", '"_x')
 map("n", "X", '"_X')
 map("n", "<Del>", '"_x')
 
 -- Open current file directory
-vim.keymap.set('n', '<leader>od', function()
-  local current_dir = vim.fn.expand('%:p:h')
+vim.keymap.set("n", "<leader>od", function()
+  local current_dir = vim.fn.expand("%:p:h")
   if current_dir == "" then
     print("No file open")
     return
   end
 
-  if vim.fn.has('win32') == 1 then
-    vim.fn.jobstart({'cmd.exe', '/c', 'start', '', current_dir}, { detach = true })
-  elseif vim.fn.has('mac') == 1 then
-    vim.fn.jobstart({'open', current_dir}, { detach = true })
+  if vim.fn.has("win32") == 1 then
+    vim.fn.jobstart({ "cmd.exe", "/c", "start", "", current_dir }, { detach = true })
+  elseif vim.fn.has("mac") == 1 then
+    vim.fn.jobstart({ "open", current_dir }, { detach = true })
   else
-    vim.fn.jobstart({'xdg-open', current_dir}, { detach = true })
+    vim.fn.jobstart({ "xdg-open", current_dir }, { detach = true })
   end
 end, { desc = "Open current file directory" })
 
@@ -69,7 +76,10 @@ if vim.g.vscode then
     end, { desc = desc })
   end
 
-  action("n", "<leader><space>", "workbench.action.quickOpen", "Find File")
+  -- Clear search highlight cleanly with <Esc>
+  map("n", "<Esc>", "<cmd>noh<cr><Esc>", { desc = "Escape and Clear hlsearch" })
+
+  -- File & Search
   action("n", "<leader>ff", "workbench.action.quickOpen", "Find File")
   action("n", "<leader>fr", "workbench.action.quickOpen", "Recent Files")
   action({ "n", "x" }, "<leader>/", "workbench.action.findInFiles", "Search Files")
@@ -77,17 +87,27 @@ if vim.g.vscode then
   map("n", "<leader>sw", function()
     vscode.action("workbench.action.findInFiles", { args = { query = vim.fn.expand("<cword>") } })
   end, { desc = "Search Word" })
+  action("x", "<leader>sw", "workbench.action.findInFiles", "Search Selection")
   action("n", "<leader>sb", "actions.find", "Search Buffer")
   action("n", "<leader>ss", "workbench.action.gotoSymbol", "Document Symbols")
   action("n", "<leader>sS", "workbench.action.showAllSymbols", "Workspace Symbols")
 
+  -- Explorer, Buffers & Windows
   action("n", "<leader>e", "workbench.view.explorer", "Explorer")
   action("n", "<leader>E", "workbench.files.action.showActiveFileInExplorer", "Reveal File")
+  action("n", "<S-h>", "workbench.action.previousEditor", "Prev Buffer")
+  action("n", "<S-l>", "workbench.action.nextEditor", "Next Buffer")
   action("n", "<leader>bd", "workbench.action.closeActiveEditor", "Close Document")
   action("n", "<leader>bo", "workbench.action.closeOtherEditors", "Close Other Documents")
+  action("n", "<leader>-", "workbench.action.splitEditorDown", "Split Window Below")
+  action("n", "<leader>|", "workbench.action.splitEditorRight", "Split Window Right")
+  action("n", "<leader>wd", "workbench.action.closeEditorsInGroup", "Close Window")
 
+  -- LSP & Code Actions
   action("n", "K", "editor.action.showHover", "Hover")
   action("n", "gd", "editor.action.revealDefinition", "Definition")
+  action("n", "gD", "editor.action.revealDeclaration", "Declaration")
+  action("n", "gy", "editor.action.goToTypeDefinition", "Type Definition")
   map("n", "gr", function()
     vscode.action("editor.action.referenceSearch.trigger")
   end, { desc = "References", nowait = true })
@@ -98,8 +118,15 @@ if vim.g.vscode then
   action("x", "<leader>cf", "editor.action.formatSelection", "Format Selection")
   action("n", "<leader>cm", "workbench.view.extensions", "Extensions")
 
+  -- UI Toggles
+  action("n", "<leader>uw", "editor.action.toggleWordWrap", "Toggle Word Wrap")
+  action("n", "<leader>uz", "workbench.action.toggleZenMode", "Toggle Zen Mode")
+
+  -- Diagnostics
   action("n", "]d", "editor.action.marker.next", "Next Diagnostic")
   action("n", "[d", "editor.action.marker.prev", "Previous Diagnostic")
+  action("n", "<leader>xx", "workbench.actions.view.problems", "Problems")
+  action("n", "<leader>xX", "workbench.actions.view.problems", "Problems")
 
   local function goto_error(forward)
     vscode.eval_async(
@@ -129,6 +156,7 @@ if vim.g.vscode then
   map("n", "]e", function() goto_error(true) end, { desc = "Next Error" })
   map("n", "[e", function() goto_error(false) end, { desc = "Previous Error" })
 
+  -- Git & Diff Navigation
   local function goto_change(forward)
     vscode.eval_async(
       [[
@@ -155,8 +183,6 @@ if vim.g.vscode then
   map("n", "]c", function() goto_change(true) end, { desc = "Next Change" })
   map("n", "[c", function() goto_change(false) end, { desc = "Previous Change" })
 
-  action("n", "<leader>xx", "workbench.actions.view.problems", "Problems")
-  action("n", "<leader>xX", "workbench.actions.view.problems", "Problems")
   action("n", "<leader>gg", "git-graph.view", "Git Graph")
   action("n", "<leader>gs", "workbench.view.scm", "Source Control")
   action("n", "<leader>aa", "workbench.action.chat.open", "Copilot Chat")

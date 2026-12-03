@@ -26,36 +26,45 @@ function M.setup_windows_clipboard()
     return
   end
 
-  local pwsh = "/mnt/c/Program Files/PowerShell/7/pwsh.exe"
-  if vim.fn.executable(pwsh) ~= 1 then
-    vim.notify(
-      "WSL clipboard: Windows PowerShell 7 not found at " .. pwsh,
-      vim.log.levels.WARN
-    )
-    return
+  local name, copy, paste
+  if vim.fn.executable("win32yank.exe") == 1 then
+    local win32yank = vim.fn.exepath("win32yank.exe")
+    name = "Windows clipboard through win32yank"
+    copy = { win32yank, "-i", "--crlf" }
+    paste = { win32yank, "-o", "--lf" }
+  else
+    local pwsh = "/mnt/c/Program Files/PowerShell/7/pwsh.exe"
+    if vim.fn.executable(pwsh) ~= 1 then
+      vim.notify(
+        "WSL clipboard: Windows PowerShell 7 not found at " .. pwsh,
+        vim.log.levels.WARN
+      )
+      return
+    end
+
+    local encoding =
+      "[Console]::InputEncoding = [Console]::OutputEncoding = "
+      .. "[System.Text.UTF8Encoding]::new(); "
+      .. "$ErrorActionPreference = 'Stop'; "
+
+    local function command(script)
+      return {
+        pwsh,
+        "-NoLogo",
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        encoding .. script,
+      }
+    end
+
+    name = "Windows clipboard through PowerShell"
+    copy = command("Set-Clipboard -Value ([Console]::In.ReadToEnd())")
+    paste = command("[Console]::Write((Get-Clipboard -Raw))")
   end
-
-  local encoding =
-    "[Console]::InputEncoding = [Console]::OutputEncoding = "
-    .. "[System.Text.UTF8Encoding]::new(); "
-    .. "$ErrorActionPreference = 'Stop'; "
-
-  local function command(script)
-    return {
-      pwsh,
-      "-NoLogo",
-      "-NoProfile",
-      "-NonInteractive",
-      "-Command",
-      encoding .. script,
-    }
-  end
-
-  local copy = command("Set-Clipboard -Value ([Console]::In.ReadToEnd())")
-  local paste = command("[Console]::Write((Get-Clipboard -Raw))")
 
   vim.g.clipboard = {
-    name = "Windows clipboard through PowerShell",
+    name = name,
     copy = {
       ["+"] = copy,
       ["*"] = copy,
